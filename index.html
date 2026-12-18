@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en" class="dark" data-theme="dark" data-accent="amber">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>JTV Server</title>
+    <meta
+      name="description"
+      content="JTV companion server — channel directory, live & catch-up web player, EPG guide, and M3U playlist builder"
+    />
+    <meta property="og:title" content="JTV Server" />
+    <meta
+      property="og:description"
+      content="JTV companion server — channel directory, live & catch-up web player, EPG guide, and M3U playlist builder"
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem("theme");
+          if (t !== "light" && t !== "dark") {
+            t = window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+          }
+          var root = document.documentElement;
+          root.setAttribute("data-theme", t);
+          if (t === "dark") root.classList.add("dark");
+          else root.classList.remove("dark");
+          root.setAttribute("data-accent", localStorage.getItem("accent") || "amber");
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

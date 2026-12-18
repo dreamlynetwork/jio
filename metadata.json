@@ -1,0 +1,6 @@
+{
+  "name": "JTV Server",
+  "description": "JTV companion server — channel directory, live & catch-up web player, EPG guide, and M3U playlist builder",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
