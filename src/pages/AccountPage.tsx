@@ -55,7 +55,7 @@ export function AccountPage({
   };
 
   return (
-    <div className="max-w-5xl mx-auto p-4 sm:p-6 space-y-6">
+    <div className="max-w-5xl 2xl:max-w-6xl mx-auto p-3.5 sm:p-6 space-y-5 sm:space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Account &amp; Server</h1>
         <p className="text-sm text-[var(--muted)] mt-1">
@@ -111,15 +111,15 @@ export function AccountPage({
                 </button>
               </div>
             ) : step === 1 ? (
-              <div className="flex gap-2 mt-4">
+              <div className="flex flex-col sm:flex-row gap-2 mt-4">
                 <input
-                  className="input"
+                  className="input flex-1"
                   placeholder="10-digit mobile number"
                   value={mobile}
                   onChange={(e) => setMobile(e.target.value)}
                 />
                 <button
-                  className="btn-primary"
+                  className="btn-primary w-full sm:w-auto"
                   onClick={() =>
                     run(async () => {
                       await api.sendOtp(mobile);
@@ -131,28 +131,30 @@ export function AccountPage({
                 </button>
               </div>
             ) : (
-              <div className="flex gap-2 mt-4">
+              <div className="flex flex-col sm:flex-row flex-wrap gap-2 mt-4">
                 <input
-                  className="input font-mono"
+                  className="input font-mono flex-1 min-w-[140px]"
                   placeholder="6-digit OTP"
                   value={otp}
                   onChange={(e) => setOtp(e.target.value)}
                 />
-                <button
-                  className="btn-primary"
-                  onClick={() =>
-                    run(async () => {
-                      await api.verifyOtp(mobile, otp);
-                      setStep(1);
-                      setOtp("");
-                    }, "Signed in — connected TVs will sync automatically.")
-                  }
-                >
-                  Verify
-                </button>
-                <button className="btn-ghost" onClick={() => setStep(1)}>
-                  Back
-                </button>
+                <div className="flex gap-2">
+                  <button
+                    className="btn-primary flex-1 sm:flex-none"
+                    onClick={() =>
+                      run(async () => {
+                        await api.verifyOtp(mobile, otp);
+                        setStep(1);
+                        setOtp("");
+                      }, "Signed in — connected TVs will sync automatically.")
+                    }
+                  >
+                    Verify
+                  </button>
+                  <button className="btn-ghost" onClick={() => setStep(1)}>
+                    Back
+                  </button>
+                </div>
               </div>
             )}
 
@@ -198,16 +200,16 @@ export function AccountPage({
                 <p className="text-sm text-[var(--muted)] mb-3">
                   No password configured — open on your local network. Add a password before exposing externally.
                 </p>
-                <div className="flex gap-2">
+                <div className="flex flex-col sm:flex-row gap-2">
                   <input
-                    className="input"
+                    className="input flex-1"
                     type="password"
                     placeholder="New password (min 4 chars)"
                     value={newPw}
                     onChange={(e) => setNewPw(e.target.value)}
                   />
                   <button
-                    className="btn-secondary"
+                    className="btn-secondary w-full sm:w-auto"
                     onClick={() =>
                       run(async () => {
                         await api.setPassword(newPw);
@@ -228,15 +230,15 @@ export function AccountPage({
             <p className="text-sm text-[var(--muted)] mt-1">
               Optional remote JTV Server endpoint for relaying credentials or external proxy feeds.
             </p>
-            <div className="flex gap-2 mt-3">
+            <div className="flex flex-col sm:flex-row gap-2 mt-3">
               <input
-                className="input font-mono text-xs"
+                className="input font-mono text-xs flex-1"
                 placeholder="https://jtv.local:8443 (leave blank for built-in)"
                 value={upstream}
                 onChange={(e) => setUpstream(e.target.value)}
               />
               <button
-                className="btn-secondary"
+                className="btn-secondary w-full sm:w-auto"
                 onClick={() =>
                   run(() => api.setUpstream(upstream), "Upstream configuration saved.")
                 }
@@ -265,6 +267,7 @@ function EpgCard() {
   } | null>(null);
   const [url, setUrl] = useState("");
   const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
 
   const load = () =>
     api
@@ -280,24 +283,32 @@ function EpgCard() {
   }, []);
 
   const save = async (mode: "native" | "xmltv") => {
-    setMsg("");
+    setMsg(mode === "xmltv" && url.trim() ? "Syncing XMLTV feed…" : "");
+    setBusy(true);
     try {
-      await api.setEpgConfig(mode, url);
+      await api.setEpgConfig(mode, url.trim());
       await load();
-      setMsg("Saved.");
+      setMsg(mode === "xmltv" && url.trim() ? "XMLTV feed saved and synced." : "Saved.");
     } catch (e: unknown) {
       setMsg((e as Error).message);
+      await load();
+    } finally {
+      setBusy(false);
     }
   };
 
   const refresh = async () => {
-    setMsg("Syncing guide…");
+    setMsg("Syncing XMLTV feed…");
+    setBusy(true);
     try {
-      const r = await api.refreshEpg();
+      const r = await api.refreshEpg(url.trim());
       setMsg(`Synced ${r.channels} channels.`);
-      load();
+      await load();
     } catch (e: unknown) {
       setMsg((e as Error).message);
+      await load();
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -313,12 +324,14 @@ function EpgCard() {
       <div className="seg-group mt-3">
         <button
           className={`seg-btn ${cfg.mode === "native" ? "active" : ""}`}
+          disabled={busy}
           onClick={() => save("native")}
         >
           Native
         </button>
         <button
           className={`seg-btn ${cfg.mode === "xmltv" ? "active" : ""}`}
+          disabled={busy}
           onClick={() => save("xmltv")}
         >
           XMLTV
@@ -326,22 +339,22 @@ function EpgCard() {
       </div>
 
       <label className="block text-sm text-[var(--muted)] mt-3 mb-1.5">XMLTV URL</label>
-      <div className="flex gap-2">
+      <div className="flex flex-col sm:flex-row gap-2">
         <input
           className="input font-mono text-xs flex-1"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
-          placeholder="https://example.com/epg.xml.gz"
+          placeholder="https://avkb.short.gy/epg.xml.gz"
         />
-        <button className="btn-secondary" onClick={() => save(cfg.mode)}>
-          Save
+        <button className="btn-secondary w-full sm:w-auto" disabled={busy} onClick={() => save(cfg.mode)}>
+          {busy ? "Syncing…" : "Save"}
         </button>
       </div>
 
       {cfg.mode === "xmltv" && (
         <div className="flex flex-wrap items-center gap-3 mt-3">
-          <button className="btn-secondary btn-sm" onClick={refresh}>
-            Refresh now
+          <button className="btn-secondary btn-sm" disabled={busy} onClick={refresh}>
+            {busy ? "Syncing…" : "Refresh now"}
           </button>
           <span className="text-xs text-[var(--subtle)] font-mono">
             {cfg.status}
@@ -383,7 +396,7 @@ function AppearanceCard({
         Saved locally in this browser.
       </p>
 
-      <div className="flex items-center gap-2.5 mt-4" role="radiogroup" aria-label="Accent colour">
+      <div className="flex flex-wrap items-center gap-2.5 mt-4" role="radiogroup" aria-label="Accent colour">
         {ACCENTS.map(([name, hex]) => {
           const active = accent === name;
           return (
@@ -431,7 +444,7 @@ function HttpsCard() {
         Widevine DRM streams require a secure HTTPS origin in desktop browsers.
       </p>
       {info && (
-        <div className="flex gap-2 mt-3">
+        <div className="flex flex-col sm:flex-row gap-2 mt-3">
           <input
             className="input font-mono text-xs flex-1"
             readOnly
@@ -439,7 +452,7 @@ function HttpsCard() {
             onFocus={(e) => e.target.select()}
           />
           <button
-            className="btn-secondary"
+            className="btn-secondary w-full sm:w-auto"
             onClick={() =>
               api
                 .regenerateHttps()
@@ -576,8 +589,8 @@ function CodesCard() {
         </div>
       )}
 
-      <div className="flex flex-wrap items-end gap-2.5 mt-4">
-        <div className="flex-1 min-w-[180px]">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-2.5 mt-4">
+        <div className="w-full sm:w-auto sm:flex-1 sm:min-w-[180px]">
           <label className="block text-xs text-[var(--muted)] mb-1">Device name</label>
           <input
             className="input"
@@ -586,7 +599,7 @@ function CodesCard() {
             onChange={(e) => setName(e.target.value)}
           />
         </div>
-        <div className="w-44">
+        <div className="w-full sm:w-44">
           <label className="block text-xs text-[var(--muted)] mb-1">Code (optional)</label>
           <input
             className="input font-mono uppercase"
@@ -595,7 +608,7 @@ function CodesCard() {
             onChange={(e) => setManual(e.target.value)}
           />
         </div>
-        <button className="btn-primary" onClick={add}>
+        <button className="btn-primary w-full sm:w-auto" onClick={add}>
           <Plus size={15} />
           <span>Add code</span>
         </button>

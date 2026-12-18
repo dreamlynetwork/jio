@@ -70,8 +70,8 @@ export function GuidePage() {
   }
 
   return (
-    <div className="max-w-6xl mx-auto p-4 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 mb-4">
+    <div className="max-w-6xl 2xl:max-w-[1440px] mx-auto p-3.5 sm:p-6 2xl:px-8">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3 mb-4">
         <div className="flex items-baseline gap-2.5 shrink-0">
           <h1 className="text-xl font-semibold tracking-tight">TV Guide</h1>
           <span className="text-sm font-mono tabular-nums text-[var(--subtle)]">
@@ -79,8 +79,8 @@ export function GuidePage() {
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-2 min-w-0">
-          <div className="relative flex-1 min-w-[140px] sm:flex-none sm:w-60">
+        <div className="flex flex-wrap items-center sm:justify-end gap-2 min-w-0 w-full sm:w-auto">
+          <div className="relative w-full sm:w-60">
             <Search
               className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--subtle)]"
               size={15}
@@ -187,19 +187,21 @@ function GuideRow({ channel, onPlay }: { channel: Channel; onPlay: () => void })
   return (
     <button
       onClick={onPlay}
-      className="w-full min-w-0 px-4 py-3 flex items-center gap-3.5 text-left hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
+      className="w-full min-w-0 px-3.5 sm:px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4 text-left hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
     >
-      <ChannelEmblem channel={channel} size="sm" />
-      <div className="w-32 sm:w-44 shrink-0 min-w-0">
-        <div className="text-sm font-medium text-[var(--fg)] truncate">{channel.name}</div>
-        <div className="text-xs text-[var(--subtle)] truncate">
-          <span className="font-mono tabular-nums">{channel.channelNumber}</span>
-          <span aria-hidden="true"> · </span>
-          <span>{channel.group}</span>
+      <div className="flex items-center gap-3 min-w-0 sm:w-40 md:w-44 lg:w-52 shrink-0">
+        <ChannelEmblem channel={channel} size="sm" />
+        <div className="min-w-0 flex-1">
+          <div className="text-sm font-medium text-[var(--fg)] truncate">{channel.name}</div>
+          <div className="text-xs text-[var(--subtle)] truncate">
+            <span className="font-mono tabular-nums">{channel.channelNumber}</span>
+            <span aria-hidden="true"> · </span>
+            <span>{channel.group}</span>
+          </div>
         </div>
       </div>
 
-      <div className="flex-1 min-w-0">
+      <div className="flex-1 min-w-0 w-full">
         {now ? (
           <>
             <div className="flex items-center gap-2 min-w-0">
@@ -219,13 +221,21 @@ function GuideRow({ channel, onPlay }: { channel: Channel; onPlay: () => void })
                 {fmt(now.startMs)}–{fmt(now.stopMs)}
               </span>
             </div>
+            {next && (
+              <div className="md:hidden mt-1.5 text-xs text-[var(--muted)] truncate">
+                <span className="font-mono tabular-nums text-[var(--subtle)]">
+                  Next · {fmt(next.startMs)}
+                </span>{" "}
+                {next.title}
+              </div>
+            )}
           </>
         ) : (
           <span className="text-sm text-[var(--subtle)]">Loading schedule…</span>
         )}
       </div>
 
-      <div className="w-52 shrink-0 min-w-0 hidden md:block border-l border-[var(--border)] pl-4">
+      <div className="w-44 lg:w-60 shrink-0 min-w-0 hidden md:block border-l border-[var(--border)] pl-4">
         {next && (
           <>
             <div className="text-xs font-mono tabular-nums text-[var(--subtle)]">

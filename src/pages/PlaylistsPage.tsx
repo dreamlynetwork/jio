@@ -17,7 +17,7 @@ export function PlaylistsPage() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto p-4 sm:p-6 space-y-6">
+    <div className="max-w-5xl 2xl:max-w-6xl mx-auto p-3.5 sm:p-6 space-y-5 sm:space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Playlists &amp; XMLTV</h1>
         <p className="text-sm text-[var(--muted)] mt-1">
@@ -32,25 +32,27 @@ export function PlaylistsPage() {
         <p className="text-sm text-[var(--muted)] mt-1">
           Direct XMLTV endpoint served from this instance for players that configure EPG separately from the M3U header.
         </p>
-        <div className="flex flex-wrap gap-2 mt-4">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2 mt-4">
           <input
-            className="input font-mono text-xs flex-1 min-w-[220px]"
+            className="input font-mono text-xs w-full sm:flex-1 sm:min-w-[220px]"
             readOnly
             value={xmltvUrl}
             onFocus={(e) => e.target.select()}
           />
-          <button type="button" className="btn-secondary" onClick={copyXml}>
-            {copiedXml ? (
-              <Check size={15} className="text-[var(--success)]" />
-            ) : (
-              <Copy size={15} />
-            )}
-            <span>{copiedXml ? "Copied" : "Copy URL"}</span>
-          </button>
-          <a className="btn-secondary" href="/epg.xml" download="jtv-epg.xml">
-            <Download size={15} />
-            <span>Download .xml</span>
-          </a>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn-secondary flex-1 sm:flex-none" onClick={copyXml}>
+              {copiedXml ? (
+                <Check size={15} className="text-[var(--success)]" />
+              ) : (
+                <Copy size={15} />
+              )}
+              <span>{copiedXml ? "Copied" : "Copy URL"}</span>
+            </button>
+            <a className="btn-secondary flex-1 sm:flex-none" href="/epg.xml" download="jtv-epg.xml">
+              <Download size={15} />
+              <span>Download .xml</span>
+            </a>
+          </div>
         </div>
       </div>
     </div>

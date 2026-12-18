@@ -46,7 +46,7 @@ export default function App() {
 
   if (authed === null || state === null) {
     return (
-      <div className="grid place-items-center h-full text-sm text-[var(--muted)]">
+      <div className="grid place-items-center min-h-dvh h-full text-sm text-[var(--muted)]">
         Loading JTV Server…
       </div>
     );
@@ -116,7 +116,7 @@ function Layout({
   };
 
   const navClass = ({ isActive }: { isActive: boolean }) =>
-    `text-sm font-medium whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors ${
+    `text-[13px] sm:text-sm font-medium whitespace-nowrap shrink-0 py-1.5 border-b-2 transition-colors ${
       isActive
         ? "text-[var(--fg)] border-[var(--accent)]"
         : "text-[var(--muted)] border-transparent hover:text-[var(--fg)]"
@@ -125,19 +125,19 @@ function Layout({
   return (
     <div className="h-full flex flex-col">
       {/* 3-Zone Top Bar Contract */}
-      <header className="flex items-center justify-between gap-8 px-4 sm:px-6 h-14 border-b border-[var(--border)] bg-[var(--surface)] shrink-0">
+      <header className="flex items-center justify-between gap-3 sm:gap-6 lg:gap-8 px-3 sm:px-6 lg:px-8 h-14 border-b border-[var(--border)] bg-[var(--surface)] shrink-0">
         {/* Zone 1: Brand Title */}
         <NavLink
           to="/channels"
-          className="flex items-center gap-2.5 text-base font-semibold tracking-tight text-[var(--fg)] whitespace-nowrap shrink-0"
+          className="flex items-center gap-2 sm:gap-2.5 text-sm sm:text-base font-semibold tracking-tight text-[var(--fg)] whitespace-nowrap shrink-0"
           style={{ fontFamily: "var(--font-display)" }}
         >
-          <img src="/favicon.svg" alt="" className="w-6 h-6 shrink-0" />
+          <img src="/favicon.svg" alt="" className="w-5 h-5 sm:w-6 sm:h-6 shrink-0" />
           <span>JTV Server</span>
         </NavLink>
 
         {/* Zone 2: 4 concise single-line nav links */}
-        <nav className="flex items-center gap-5 sm:gap-7 overflow-x-auto no-scrollbar">
+        <nav className="flex items-center gap-3.5 sm:gap-6 md:gap-7 overflow-x-auto no-scrollbar min-w-0">
           <NavLink to="/channels" className={navClass}>
             Channels
           </NavLink>
@@ -159,6 +159,7 @@ function Layout({
               className="btn-secondary btn-sm"
               onClick={logout}
               title="Sign out of dashboard"
+              aria-label="Sign out of dashboard"
             >
               <LogOut size={14} />
               <span className="hidden sm:inline">Sign out</span>
@@ -168,6 +169,7 @@ function Layout({
               className="btn-secondary btn-sm"
               onClick={onToggleTheme}
               title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+              aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
             >
               {theme === "dark" ? <Sun size={14} /> : <Moon size={14} />}
               <span className="hidden sm:inline">
@@ -211,7 +213,7 @@ function SetupWizard({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <div className="grid place-items-center h-full p-6">
+    <div className="grid place-items-center min-h-dvh h-full p-4 sm:p-6">
       <div className="surface-panel w-full max-w-sm">
         <h1 className="text-xl font-semibold">Welcome to JTV Server</h1>
         <p className="text-sm text-[var(--muted)] mt-1 mb-5">
@@ -272,7 +274,7 @@ function Login({ onLogin }: { onLogin: () => void }) {
   };
 
   return (
-    <div className="grid place-items-center h-full p-6">
+    <div className="grid place-items-center min-h-dvh h-full p-4 sm:p-6">
       <div className="surface-panel w-full max-w-sm">
         <h1 className="text-xl font-semibold">JTV Server</h1>
         <p className="text-sm text-[var(--muted)] mt-1 mb-5">Sign in to access the dashboard.</p>

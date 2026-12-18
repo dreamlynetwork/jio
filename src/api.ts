@@ -115,10 +115,10 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ mode, url }),
     }),
-  refreshEpg: () =>
+  refreshEpg: (url?: string) =>
     req<{ ok: boolean; status: string; channels: number }>("/api/admin/epg/refresh", {
       method: "POST",
-      body: "{}",
+      body: JSON.stringify(url ? { url } : {}),
     }),
   adminStatus: () => req<AdminStatus>("/api/admin/status"),
   setUpstream: (upstreamUrl: string) =>

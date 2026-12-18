@@ -43,8 +43,9 @@ export function CategoryMenu({
   return (
     <div className="relative">
       <button
-        className="btn-secondary max-w-[160px]"
+        className="btn-secondary btn-sm sm:min-h-[38px] sm:px-4 sm:text-[13.5px] max-w-[140px] sm:max-w-[170px]"
         onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
         title="Category"
       >
         <span className="truncate">{value}</span>
@@ -52,8 +53,18 @@ export function CategoryMenu({
       </button>
       {open && (
         <>
-          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 z-20 mt-1.5 w-56 max-w-[calc(100vw-2rem)] max-h-[60vh] overflow-auto rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1 shadow-[var(--shadow-lg)]">
+          <div
+            className="fixed inset-0 z-20 bg-black/50 md:bg-transparent"
+            onClick={() => setOpen(false)}
+          />
+          <div
+            className="z-30 overflow-auto rounded-t-xl md:rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2 md:p-1 shadow-[var(--shadow-lg)]
+            fixed inset-x-0 bottom-0 w-full max-h-[70vh] pb-6
+            md:absolute md:inset-x-auto md:right-0 md:bottom-auto md:mt-1.5 md:w-56 md:max-w-[calc(100vw-2rem)] md:max-h-[60vh] md:pb-1"
+          >
+            <div className="md:hidden px-2 py-1.5 border-b border-[var(--border)] mb-1 text-xs font-medium text-[var(--subtle)]">
+              Category
+            </div>
             {groups.map((g) => {
               const Icon = g === favKey ? null : categoryIcon(g);
               const active = value === g;
@@ -64,7 +75,7 @@ export function CategoryMenu({
                     onChange(g);
                     setOpen(false);
                   }}
-                  className="flex items-center gap-2.5 w-full text-left px-3 py-2 rounded-md text-sm hover:bg-[var(--surface-hover)] transition-colors"
+                  className="flex items-center gap-2.5 w-full text-left px-3 py-2.5 md:py-2 rounded-md text-sm hover:bg-[var(--surface-hover)] transition-colors cursor-pointer"
                 >
                   {g === favKey ? (
                     <Star size={15} className={active ? "fill-current text-[var(--accent)]" : ""} />
@@ -154,8 +165,9 @@ export function QualitySelect({
   return (
     <div className="relative">
       <button
-        className="btn-secondary"
+        className="btn-secondary btn-sm sm:min-h-[38px] sm:px-4 sm:text-[13.5px]"
         onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
         title="Default video quality for every channel"
       >
         <span>Quality · {label}</span>
@@ -163,8 +175,18 @@ export function QualitySelect({
       </button>
       {open && (
         <>
-          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 z-20 mt-1.5 w-40 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1 shadow-[var(--shadow-lg)]">
+          <div
+            className="fixed inset-0 z-20 bg-black/50 md:bg-transparent"
+            onClick={() => setOpen(false)}
+          />
+          <div
+            className="z-30 overflow-auto rounded-t-xl md:rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2 md:p-1 shadow-[var(--shadow-lg)]
+            fixed inset-x-0 bottom-0 w-full max-h-[70vh] pb-6
+            md:absolute md:inset-x-auto md:right-0 md:bottom-auto md:mt-1.5 md:w-44 md:pb-1"
+          >
+            <div className="md:hidden px-2 py-1.5 border-b border-[var(--border)] mb-1 text-xs font-medium text-[var(--subtle)]">
+              Default quality
+            </div>
             {QUALITY_OPTS.map(([v, l]) => (
               <button
                 key={v}
@@ -172,7 +194,7 @@ export function QualitySelect({
                   onChange(v);
                   setOpen(false);
                 }}
-                className="flex items-center justify-between w-full text-left px-3 py-1.5 rounded-md text-sm hover:bg-[var(--surface-hover)] transition-colors"
+                className="flex items-center justify-between w-full text-left px-3 py-2.5 md:py-1.5 rounded-md text-sm hover:bg-[var(--surface-hover)] transition-colors cursor-pointer"
               >
                 <span className={value === v ? "text-[var(--accent)] font-medium" : ""}>{l}</span>
                 {value === v && <Check size={14} className="text-[var(--accent)]" />}
@@ -209,18 +231,22 @@ export function LanguageMenu({
 
   return (
     <div className="relative">
-      <button className="btn-secondary" onClick={() => setOpen((o) => !o)}>
-        <span>Languages{label}</span>
-        <ChevronDown size={14} />
+      <button
+        className="btn-secondary btn-sm sm:min-h-[38px] sm:px-4 sm:text-[13.5px] max-w-[175px] sm:max-w-none"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+      >
+        <span className="truncate">Languages{label}</span>
+        <ChevronDown size={14} className="shrink-0" />
       </button>
       {open && (
         <>
           <div
-            className="fixed inset-0 z-10 bg-black/50 md:bg-transparent"
+            className="fixed inset-0 z-20 bg-black/50 md:bg-transparent"
             onClick={() => setOpen(false)}
           />
           <div
-            className="z-20 overflow-auto rounded-t-xl md:rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2 shadow-[var(--shadow-lg)]
+            className="z-30 overflow-auto rounded-t-xl md:rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2 shadow-[var(--shadow-lg)]
             fixed inset-x-0 bottom-0 w-full max-h-[70vh] pb-6
             md:absolute md:inset-x-auto md:right-0 md:bottom-auto md:mt-1.5 md:w-80 md:max-w-[calc(100vw-2rem)] md:max-h-96 md:pb-2"
           >

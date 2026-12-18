@@ -32,7 +32,7 @@ function CheckList({
   onToggle: (v: string) => void;
 }) {
   return (
-    <div className="grid grid-cols-2 gap-1 max-h-48 overflow-auto rounded-md border border-[var(--border)] p-2 bg-[var(--surface-2)]">
+    <div className="grid grid-cols-2 gap-1 max-h-48 overflow-auto rounded-md border border-[var(--border)] p-1.5 sm:p-2 bg-[var(--surface-2)]">
       {options.map((o) => {
         const active = selected.has(o);
         return (
@@ -40,7 +40,7 @@ function CheckList({
             key={o}
             type="button"
             onClick={() => onToggle(o)}
-            className="flex items-center gap-2 min-w-0 text-left px-2 py-1.5 rounded text-sm hover:bg-[var(--surface-hover)] transition-colors cursor-pointer"
+            className="flex items-center gap-2 min-w-0 text-left px-1.5 sm:px-2 py-1.5 rounded text-[13px] sm:text-sm hover:bg-[var(--surface-hover)] transition-colors cursor-pointer"
           >
             <span
               className={`w-4 h-4 shrink-0 rounded-sm grid place-items-center border transition-colors ${
@@ -187,8 +187,8 @@ export function M3uBuilder() {
         </div>
       </div>
 
-      <div className="grid md:grid-cols-3 gap-5 mt-5">
-        <div className="space-y-4">
+      <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5 mt-5">
+        <div className="md:col-span-2 lg:col-span-1 grid md:grid-cols-2 lg:flex lg:flex-col gap-4">
           <div>
             <label className="block text-sm text-[var(--muted)] mb-1.5">Access code</label>
             {codes.length > 0 ? (
@@ -226,7 +226,7 @@ export function M3uBuilder() {
             </select>
           </div>
 
-          <div className="space-y-2 pt-1">
+          <div className="md:col-span-2 lg:col-span-1 grid sm:grid-cols-2 lg:grid-cols-1 gap-2 pt-1">
             <label className="flex items-center gap-2.5 text-sm cursor-pointer">
               <input
                 type="checkbox"
@@ -309,25 +309,27 @@ export function M3uBuilder() {
         <label className="block text-sm text-[var(--muted)] mb-1.5">
           Generated Playlist URL
         </label>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
           <input
-            className="input font-mono text-xs flex-1 min-w-[220px]"
+            className="input font-mono text-xs w-full sm:flex-1 sm:min-w-[220px]"
             readOnly
             value={url}
             onFocus={(e) => e.target.select()}
           />
-          <button type="button" className="btn-secondary" onClick={copy}>
-            {copied ? <Check size={15} className="text-[var(--success)]" /> : <Copy size={15} />}
-            <span>{copied ? "Copied" : "Copy URL"}</span>
-          </button>
-          <button type="button" className="btn-secondary" onClick={togglePreview}>
-            {preview !== null ? <EyeOff size={15} /> : <Eye size={15} />}
-            <span>{preview !== null ? "Hide preview" : "Preview"}</span>
-          </button>
-          <a className="btn-primary" href={path} download="jtv-playlist.m3u">
-            <Download size={15} />
-            <span>Download .m3u</span>
-          </a>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn-secondary flex-1 sm:flex-none" onClick={copy}>
+              {copied ? <Check size={15} className="text-[var(--success)]" /> : <Copy size={15} />}
+              <span>{copied ? "Copied" : "Copy URL"}</span>
+            </button>
+            <button type="button" className="btn-secondary flex-1 sm:flex-none" onClick={togglePreview}>
+              {preview !== null ? <EyeOff size={15} /> : <Eye size={15} />}
+              <span>{preview !== null ? "Hide preview" : "Preview"}</span>
+            </button>
+            <a className="btn-primary w-full sm:w-auto" href={path} download="jtv-playlist.m3u">
+              <Download size={15} />
+              <span>Download .m3u</span>
+            </a>
+          </div>
         </div>
         <p className="text-xs text-[var(--subtle)] mt-2">
           Add the URL as a remote playlist in your IPTV player so channel updates and EPG guide sync automatically.

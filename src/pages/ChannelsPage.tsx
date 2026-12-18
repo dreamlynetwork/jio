@@ -111,12 +111,12 @@ export function ChannelsPage() {
   if (!cards) {
     return (
       <div className="flex h-full min-h-0">
-        <aside className="hidden md:block w-56 shrink-0 border-r border-[var(--border)] p-3 space-y-1.5">
+        <aside className="hidden md:block w-52 lg:w-56 xl:w-64 shrink-0 border-r border-[var(--border)] p-3 space-y-1.5">
           {Array.from({ length: 8 }).map((_, i) => (
             <div key={i} className="h-9 rounded-md bg-[var(--surface-2)] animate-pulse" />
           ))}
         </aside>
-        <section className="flex-1 p-6 grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(164px, 1fr))" }}>
+        <section className="flex-1 p-3 sm:p-5 lg:p-6 2xl:px-8 grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] lg:grid-cols-[repeat(auto-fill,minmax(168px,1fr))] xl:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] 2xl:grid-cols-[repeat(auto-fill,minmax(204px,1fr))] gap-3 sm:gap-4">
           {Array.from({ length: 12 }).map((_, i) => (
             <div key={i} className="h-44 rounded-lg bg-[var(--surface)] border border-[var(--border)] animate-pulse" />
           ))}
@@ -125,10 +125,39 @@ export function ChannelsPage() {
     );
   }
 
+  const onGridKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp"].includes(e.key)) return;
+    const grid = e.currentTarget;
+    const target = e.target as HTMLElement | null;
+    const cardBtn = target?.closest<HTMLElement>("[data-channel-card]");
+    if (!cardBtn) return;
+
+    const cardsList = Array.from(grid.querySelectorAll<HTMLElement>("[data-channel-card]"));
+    const idx = cardsList.indexOf(cardBtn);
+    if (idx < 0) return;
+
+    const cols = Math.max(
+      1,
+      window.getComputedStyle(grid).gridTemplateColumns.split(" ").filter(Boolean).length
+    );
+
+    let nextIdx = idx;
+    if (e.key === "ArrowRight") nextIdx = Math.min(cardsList.length - 1, idx + 1);
+    else if (e.key === "ArrowLeft") nextIdx = Math.max(0, idx - 1);
+    else if (e.key === "ArrowDown") nextIdx = Math.min(cardsList.length - 1, idx + cols);
+    else if (e.key === "ArrowUp") nextIdx = Math.max(0, idx - cols);
+
+    if (nextIdx !== idx) {
+      e.preventDefault();
+      cardsList[nextIdx].focus();
+      cardsList[nextIdx].scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  };
+
   return (
     <div className="flex h-full min-h-0">
-      {/* Desktop category rail */}
-      <aside className="hidden md:flex flex-col w-56 shrink-0 border-r border-[var(--border)] overflow-y-auto py-4 px-3 gap-0.5">
+      {/* Tablet, Desktop & Smart TV category rail */}
+      <aside className="hidden md:flex flex-col w-52 lg:w-56 xl:w-64 shrink-0 border-r border-[var(--border)] overflow-y-auto py-4 px-2.5 lg:px-3 gap-0.5">
         <div className="px-2.5 pb-2 text-xs font-medium text-[var(--subtle)]">
           Categories
         </div>
@@ -167,8 +196,8 @@ export function ChannelsPage() {
 
       {/* Main channel grid */}
       <section className="flex-1 min-w-0 overflow-y-auto">
-        <div className="sticky top-0 z-10 bg-[var(--bg)] border-b border-[var(--border)] px-4 sm:px-6 py-3 flex flex-wrap items-center gap-2.5">
-          <div className="relative flex-1 min-w-[180px] max-w-sm">
+        <div className="sticky top-0 z-10 bg-[var(--bg)] border-b border-[var(--border)] px-3 sm:px-5 lg:px-6 2xl:px-8 py-2.5 sm:py-3 flex flex-wrap items-center gap-2 sm:gap-2.5">
+          <div className="relative w-full sm:flex-1 sm:min-w-[180px] sm:max-w-sm">
             <Search
               className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--subtle)]"
               size={15}
@@ -180,23 +209,28 @@ export function ChannelsPage() {
               onChange={(e) => setQ(e.target.value)}
             />
           </div>
-          <div className="md:hidden">
-            <CategoryMenu groups={groups} value={group} onChange={setGroup} favKey={FAV} />
+          <div className="flex items-center flex-wrap gap-2 w-full sm:w-auto sm:contents">
+            <div className="md:hidden">
+              <CategoryMenu groups={groups} value={group} onChange={setGroup} favKey={FAV} />
+            </div>
+            <QualitySelect value={prefQ} onChange={setPrefQ} />
+            <LanguageMenu
+              available={languages}
+              langs={langs}
+              onToggle={toggleLang}
+              onClear={clearLangs}
+            />
+            <span className="text-xs font-mono tabular-nums text-[var(--subtle)] ml-auto whitespace-nowrap">
+              {filtered.length} {filtered.length === 1 ? "ch" : "chs"}
+              <span className="hidden lg:inline">
+                {filtered.length === 1 ? "annel" : "annels"}
+              </span>
+            </span>
           </div>
-          <QualitySelect value={prefQ} onChange={setPrefQ} />
-          <LanguageMenu
-            available={languages}
-            langs={langs}
-            onToggle={toggleLang}
-            onClear={clearLangs}
-          />
-          <span className="hidden lg:inline text-xs font-mono tabular-nums text-[var(--subtle)] ml-auto">
-            {filtered.length} {filtered.length === 1 ? "channel" : "channels"}
-          </span>
         </div>
 
         {filtered.length === 0 ? (
-          <div className="p-12 text-center">
+          <div className="p-8 sm:p-12 text-center">
             <p className="text-sm text-[var(--muted)]">
               {group === FAV
                 ? "No favourite channels yet. Click the star on any channel card to pin it here."
@@ -217,23 +251,24 @@ export function ChannelsPage() {
           </div>
         ) : (
           <div
-            className="grid gap-3.5 sm:gap-4 p-4 sm:p-6"
-            style={{ gridTemplateColumns: "repeat(auto-fill, minmax(164px, 1fr))" }}
+            onKeyDown={onGridKeyDown}
+            className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] lg:grid-cols-[repeat(auto-fill,minmax(168px,1fr))] xl:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] 2xl:grid-cols-[repeat(auto-fill,minmax(204px,1fr))] gap-3 sm:gap-4 p-3 sm:p-5 lg:p-6 2xl:px-8"
           >
             {filtered.map((c) => {
               const isFav = favs.has(c.id);
               return (
                 <div key={c.id} className="relative group">
                   <button
+                    data-channel-card="1"
                     onClick={() => nav(`/watch/${feedFor(c)}`)}
-                    className="surface-interactive w-full p-4 pt-7 pb-4 flex flex-col items-center justify-between gap-3 aspect-[4/4.3] text-center cursor-pointer"
+                    className="surface-interactive w-full p-3 pt-7 pb-3 sm:p-4 sm:pt-7 sm:pb-4 flex flex-col items-center justify-between gap-2.5 sm:gap-3 aspect-[4/4.3] text-center cursor-pointer"
                   >
                     <ChannelEmblem channel={c} size="md" />
                     <div className="w-full min-w-0">
-                      <div className="text-sm font-medium text-[var(--fg)] leading-snug line-clamp-2">
+                      <div className="text-xs sm:text-sm font-medium text-[var(--fg)] leading-snug line-clamp-2">
                         {c.name}
                       </div>
-                      <div className="mt-1 text-xs text-[var(--subtle)] truncate">
+                      <div className="mt-1 text-[11px] sm:text-xs text-[var(--subtle)] truncate">
                         {c.group}
                         {c.variants ? (
                           <>
@@ -263,10 +298,10 @@ export function ChannelsPage() {
                     }}
                     title={isFav ? "Remove from favourites" : "Add to favourites"}
                     aria-label={isFav ? `Unfavourite ${c.name}` : `Favourite ${c.name}`}
-                    className={`absolute top-2 right-2 p-1.5 rounded-md transition-opacity cursor-pointer ${
+                    className={`absolute top-1.5 right-1.5 p-2 rounded-md transition-opacity cursor-pointer ${
                       isFav
                         ? "text-[var(--accent)] opacity-100"
-                        : "text-[var(--subtle)] opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-[var(--fg)]"
+                        : "text-[var(--subtle)] opacity-75 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus-visible:opacity-100 hover:text-[var(--fg)]"
                     }`}
                   >
                     <Star size={16} className={isFav ? "fill-current" : ""} />

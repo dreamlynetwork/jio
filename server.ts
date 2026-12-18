@@ -1,12 +1,20 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
+import http from "node:http";
 import path from "node:path";
 import { Readable } from "node:stream";
 import type { ReadableStream as WebReadableStream } from "node:stream/web";
 import express from "express";
 import type { Request, Response, NextFunction } from "express";
 import { createServer as createViteServer } from "vite";
-import { CHANNELS, generateEpgForChannel, type AccessCode, type ProblemReport } from "./serverData.ts";
+import {
+  CHANNELS,
+  generateEpgForChannel,
+  type AccessCode,
+  type EpgProgram,
+  type ProblemReport,
+} from "./serverData.ts";
+import { fetchAndParseXmltv } from "./xmltv.ts";
 
 interface JioCreds {
   mobile: string;
@@ -427,34 +435,101 @@ async function startServer() {
   });
 
   // ── EPG Configuration ───────────────────────────────────────────────────
+  let xmltvCache: {
+    url: string;
+    fetchedAt: number;
+    programsByChannel: Map<string, EpgProgram[]>;
+  } | null = null;
+
+  async function syncXmltv(targetUrl: string) {
+    const cleanUrl = targetUrl.trim();
+    if (!cleanUrl) {
+      throw new Error("Enter an XMLTV URL first.");
+    }
+    const result = await fetchAndParseXmltv(cleanUrl, CHANNELS);
+    xmltvCache = {
+      url: cleanUrl,
+      fetchedAt: Date.now(),
+      programsByChannel: result.programsByChannel,
+    };
+    state.epg.lastSync = xmltvCache.fetchedAt;
+    state.epg.channels = result.matchedChannels;
+    state.epg.status = `Synced (${result.matchedChannels}/${CHANNELS.length} matched from ${result.totalXmlChannels})`;
+    saveState();
+    return result;
+  }
+
+  async function getProgramsForChannel(channelId: string): Promise<EpgProgram[]> {
+    if (state.epg.mode === "xmltv" && state.epg.url) {
+      const stale =
+        !xmltvCache ||
+        xmltvCache.url !== state.epg.url ||
+        Date.now() - xmltvCache.fetchedAt > 30 * 60_000;
+      if (stale) {
+        try {
+          await syncXmltv(state.epg.url);
+        } catch {
+          // keep previous cache or fallback
+        }
+      }
+      const list = xmltvCache?.programsByChannel.get(channelId);
+      if (list && list.length > 0) return list;
+    }
+    return generateEpgForChannel(channelId);
+  }
+
   app.get("/api/admin/epg", requireAdmin, (_req, res) => {
     res.json(state.epg);
   });
 
-  app.post("/api/admin/epg", requireAdmin, (req, res) => {
+  app.post("/api/admin/epg", requireAdmin, async (req, res) => {
     const { mode, url } = (req.body ?? {}) as { mode?: "native" | "xmltv"; url?: string };
+    const cleanUrl = (url ?? "").trim();
     state.epg.mode = mode === "xmltv" ? "xmltv" : "native";
-    state.epg.url = (url ?? "").trim();
-    state.epg.status =
-      state.epg.mode === "xmltv"
-        ? state.epg.url
-          ? "XMLTV configured"
-          : "XMLTV URL missing"
-        : "Ready (Native guide active)";
-    state.epg.lastSync = Date.now();
-    saveState();
-    res.json({ ok: true });
+    state.epg.url = cleanUrl;
+
+    if (state.epg.mode === "native") {
+      state.epg.status = "Ready (Native guide active)";
+      state.epg.channels = CHANNELS.length;
+      state.epg.lastSync = Date.now();
+      saveState();
+      return res.json({ ok: true, ...state.epg });
+    }
+
+    if (!cleanUrl) {
+      state.epg.status = "XMLTV URL missing";
+      state.epg.channels = 0;
+      saveState();
+      return res.json({ ok: true, ...state.epg });
+    }
+
+    try {
+      await syncXmltv(cleanUrl);
+      return res.json({ ok: true, ...state.epg });
+    } catch (e: unknown) {
+      state.epg.status = `Sync error: ${(e as Error).message}`;
+      saveState();
+      return res.status(400).json({ error: (e as Error).message });
+    }
   });
 
-  app.post("/api/admin/epg/refresh", requireAdmin, (_req, res) => {
+  app.post("/api/admin/epg/refresh", requireAdmin, async (req, res) => {
+    const { url } = (req.body ?? {}) as { url?: string };
+    if (typeof url === "string" && url.trim()) {
+      state.epg.url = url.trim();
+      state.epg.mode = "xmltv";
+    }
     if (state.epg.mode !== "xmltv") {
       return res.status(400).json({ error: "Switch EPG mode to XMLTV first." });
     }
-    state.epg.lastSync = Date.now();
-    state.epg.channels = CHANNELS.length;
-    state.epg.status = "Synced";
-    saveState();
-    return res.json({ ok: true, status: state.epg.status, channels: state.epg.channels });
+    try {
+      await syncXmltv(state.epg.url);
+      return res.json({ ok: true, status: state.epg.status, channels: state.epg.channels });
+    } catch (e: unknown) {
+      state.epg.status = `Sync error: ${(e as Error).message}`;
+      saveState();
+      return res.status(400).json({ error: (e as Error).message });
+    }
   });
 
   // ── HTTPS Info ──────────────────────────────────────────────────────────
@@ -492,10 +567,16 @@ async function startServer() {
       return res.send(cached.buf);
     }
     try {
-      const upstream = await fetch(ch.logoUrl, {
+      let upstream = await fetch(ch.logoUrl, {
         headers: { "User-Agent": "okhttp/4.12.0" },
         signal: AbortSignal.timeout(10000),
       });
+      if (upstream.status === 403) {
+        upstream = await fetch(ch.logoUrl, {
+          headers: { "User-Agent": "Mozilla/5.0 (compatible; JTVServer/1.0)" },
+          signal: AbortSignal.timeout(10000),
+        });
+      }
       if (!upstream.ok) {
         return res.status(404).end();
       }
@@ -582,8 +663,8 @@ async function startServer() {
     res.json({ channels: CHANNELS });
   });
 
-  app.get("/api/epg/:id", requireAdmin, (req, res) => {
-    const programs = generateEpgForChannel(req.params.id);
+  app.get("/api/epg/:id", requireAdmin, async (req, res) => {
+    const programs = await getProgramsForChannel(req.params.id);
     res.json({ programs });
   });
 
@@ -688,7 +769,7 @@ async function startServer() {
     res.send(lines.join("\n") + "\n");
   });
 
-  app.get("/epg.xml", (_req, res) => {
+  app.get("/epg.xml", async (_req, res) => {
     const out: string[] = [
       '<?xml version="1.0" encoding="UTF-8"?>',
       '<tv generator-info-name="JTV Server">',
@@ -699,7 +780,7 @@ async function startServer() {
       out.push("  </channel>");
     }
     for (const ch of CHANNELS) {
-      const progs = generateEpgForChannel(ch.id);
+      const progs = await getProgramsForChannel(ch.id);
       for (const p of progs) {
         out.push(
           `  <programme start="${formatXmltvDate(p.startMs)}" stop="${formatXmltvDate(p.stopMs)}" channel="${escapeXml(ch.id)}">`
@@ -714,10 +795,15 @@ async function startServer() {
     res.send(out.join("\n"));
   });
 
+  const httpServer = http.createServer(app);
+
   // ── Vite / Static Frontend ──────────────────────────────────────────────
   if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: process.env.DISABLE_HMR === "true" ? false : { server: httpServer },
+      },
       appType: "spa",
     });
     app.use(vite.middlewares);
@@ -730,7 +816,7 @@ async function startServer() {
   }
 
   const PORT = 3000;
-  app.listen(PORT, "0.0.0.0", () => {
+  httpServer.listen(PORT, "0.0.0.0", () => {
     console.log(`JTV Server running on http://0.0.0.0:${PORT}`);
   });
 }

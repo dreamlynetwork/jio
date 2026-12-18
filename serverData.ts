@@ -1,4 +1,5 @@
 import { MALAYALAM_CHANNELS } from "./malayalamChannels.ts";
+import { TAMIL_CHANNELS } from "./tamilChannels.ts";
 
 export interface ServerChannel {
   id: string;
@@ -560,6 +561,9 @@ export const CHANNELS: ServerChannel[] = [
 
   // Malayalam Channels
   ...MALAYALAM_CHANNELS,
+
+  // Tamil Channels
+  ...TAMIL_CHANNELS,
 ];
 
 const SHOW_CATALOG: Record<string, Array<{ title: string; desc: string; mins: number }>> = {

@@ -3,11 +3,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
+  Captions,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
   Maximize,
+  Minimize,
   Pause,
   PictureInPicture2,
   Play,
   RotateCcw,
+  Search,
   Settings,
   Volume2,
   VolumeX,
@@ -40,6 +46,13 @@ export function WatchPage() {
   const nav = useNavigate();
   const [chs, setChs] = useState<{ all: Channel[]; cards: Card[] }>({ all: [], cards: [] });
   const [langs] = useLangFilter();
+  const [now, setNow] = useState(() => Date.now());
+  const [channelQuery, setChannelQuery] = useState("");
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     loadChannels()
@@ -53,7 +66,11 @@ export function WatchPage() {
   }, [id, nav]);
 
   const card = useMemo(() => cardFor(chs.cards, id), [chs, id]);
-  const name = chs.all.find((c) => c.id === id)?.name ?? card?.name ?? `Channel ${id}`;
+  const activeChannel = useMemo(
+    () => chs.all.find((c) => c.id === id) ?? card,
+    [chs.all, card, id]
+  );
+  const name = activeChannel?.name ?? `Channel ${id}`;
 
   useEffect(() => {
     if (card) pushRecent(card.id);
@@ -67,9 +84,31 @@ export function WatchPage() {
     [chs, langs, card]
   );
 
+  const filteredList = useMemo(() => {
+    const q = channelQuery.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        String(c.channelNumber) === q ||
+        c.group.toLowerCase().includes(q) ||
+        c.language.toLowerCase().includes(q)
+    );
+  }, [list, channelQuery]);
+
   const open = useCallback(
     (c: Card) => nav(`/watch/${feedFor(c)}`, { replace: true }),
     [nav]
+  );
+
+  const zapChannel = useCallback(
+    (step: -1 | 1) => {
+      if (!list.length) return;
+      const i = list.findIndex((c) => c === card);
+      const base = i >= 0 ? i : 0;
+      open(list[(base + step + list.length) % list.length]);
+    },
+    [list, card, open]
   );
 
   const [programs, setPrograms] = useState<EpgProgram[]>([]);
@@ -89,7 +128,6 @@ export function WatchPage() {
       .catch(() => setPrograms([]));
   }, [id]);
 
-  const now = Date.now();
   const current = useMemo(
     () => programs.find((p) => p.startMs <= now && p.stopMs > now),
     [programs, now]
@@ -124,23 +162,24 @@ export function WatchPage() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (typing(e) || !list.length) return;
+      const inSidebar = Boolean((e.target as HTMLElement | null)?.closest(".watch-sidebar"));
+      const isChannelKey = e.key === "ChannelUp" || e.key === "ChannelDown" || e.key === "PageUp" || e.key === "PageDown";
       const step =
-        e.key === "ArrowUp" || e.key === "PageUp"
+        e.key === "ChannelUp" || e.key === "PageUp" || (!inSidebar && e.key === "ArrowUp")
           ? -1
-          : e.key === "ArrowDown" || e.key === "PageDown"
+          : e.key === "ChannelDown" || e.key === "PageDown" || (!inSidebar && e.key === "ArrowDown")
             ? 1
             : 0;
-      if (step) {
+      if (step && (isChannelKey || !inSidebar)) {
         e.preventDefault();
-        const i = list.findIndex((c) => c === card);
-        open(list[(i + step + list.length) % list.length]);
+        zapChannel(step);
       } else if (/^[0-9]$/.test(e.key)) {
         setDigits((d) => (d + e.key).slice(-4));
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [list, card, open]);
+  }, [list.length, zapChannel]);
 
   useEffect(() => {
     if (!digits) return;
@@ -174,13 +213,36 @@ export function WatchPage() {
   };
 
   return (
-    <div className="p-4 sm:p-6 max-w-7xl mx-auto">
-      <button className="btn-ghost btn-sm mb-4" onClick={() => nav("/channels")}>
-        <ArrowLeft size={15} />
-        <span>All channels</span>
-      </button>
+    <div className="p-3 sm:p-6 2xl:px-10 max-w-7xl 2xl:max-w-[1600px] mx-auto">
+      <div className="flex items-center justify-between gap-3 mb-3 sm:mb-4">
+        <button className="btn-ghost btn-sm" onClick={() => nav("/channels")}>
+          <ArrowLeft size={15} />
+          <span>All channels</span>
+        </button>
 
-      <div className="grid lg:grid-cols-[1fr_360px] gap-6 items-start">
+        {list.length > 1 && (
+          <div className="flex items-center gap-1.5">
+            <button
+              className="btn-secondary btn-sm"
+              onClick={() => zapChannel(-1)}
+              title="Previous channel (Up)"
+            >
+              <ChevronLeft size={15} />
+              <span>Prev</span>
+            </button>
+            <button
+              className="btn-secondary btn-sm"
+              onClick={() => zapChannel(1)}
+              title="Next channel (Down)"
+            >
+              <span>Next</span>
+              <ChevronRight size={15} />
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="grid lg:grid-cols-[1fr_360px] 2xl:grid-cols-[1fr_420px] gap-4 sm:gap-6 items-start">
         <div className="min-w-0">
           {cid ? (
             <PlayerBox
@@ -198,31 +260,31 @@ export function WatchPage() {
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-3">
-                  {card && <ChannelEmblem channel={card} size="sm" />}
+                  {activeChannel && <ChannelEmblem channel={activeChannel} size="sm" />}
                   <div className="min-w-0">
                     <h1 className="text-lg font-semibold truncate">
-                      {card?.channelNumber ? (
+                      {activeChannel?.channelNumber ? (
                         <span className="font-mono tabular-nums text-[var(--subtle)] mr-2">
-                          {card.channelNumber}
+                          {activeChannel.channelNumber}
                         </span>
                       ) : null}
                       {name}
                     </h1>
                     {catchTitle ? (
-                      <p className="text-sm text-[var(--muted)] mt-0.5 flex items-center gap-2">
+                      <p className="text-sm text-[var(--muted)] mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                         <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[var(--accent)]">
                           Catch-Up
                         </span>
                         <span aria-hidden="true">·</span>
-                        <span className="truncate">{catchTitle}</span>
+                        <span className="truncate max-w-full">{catchTitle}</span>
                       </p>
                     ) : current ? (
-                      <p className="text-sm text-[var(--muted)] mt-0.5 flex items-center gap-2">
+                      <p className="text-sm text-[var(--muted)] mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                         <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[var(--error)]">
                           Live
                         </span>
                         <span aria-hidden="true">·</span>
-                        <span className="truncate">{current.title}</span>
+                        <span className="truncate max-w-full">{current.title}</span>
                         <span aria-hidden="true">·</span>
                         <span className="font-mono tabular-nums text-xs text-[var(--subtle)] shrink-0">
                           {fmt(current.startMs)}–{fmt(current.stopMs)}
@@ -295,7 +357,7 @@ export function WatchPage() {
           </div>
         </div>
 
-        <aside className="min-w-0">
+        <aside className="min-w-0 watch-sidebar">
           <div className="seg-group mb-3">
             {(["guide", "channels"] as const).map((s) => (
               <button
@@ -316,38 +378,60 @@ export function WatchPage() {
               onLive={goLive}
             />
           ) : (
-            <div className="divide-y divide-[var(--border)] border border-[var(--border)] rounded-lg bg-[var(--surface)] max-h-[68vh] overflow-y-auto">
-              {list.map((c) => {
-                const active = c === card;
-                return (
-                  <button
-                    key={c.id}
-                    onClick={() => open(c)}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 text-left transition-colors cursor-pointer ${
-                      active ? "bg-[var(--surface-2)]" : "hover:bg-[var(--surface-hover)]"
-                    }`}
-                  >
-                    <ChannelEmblem channel={c} size="sm" />
-                    <div className="min-w-0 flex-1">
-                      <div
-                        className={`text-sm truncate ${
-                          active ? "text-[var(--accent)] font-semibold" : "font-medium"
+            <div className="space-y-2.5">
+              <div className="relative">
+                <Search
+                  size={14}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--subtle)]"
+                />
+                <input
+                  className="input pl-8 text-sm"
+                  placeholder="Filter channels…"
+                  value={channelQuery}
+                  onChange={(e) => setChannelQuery(e.target.value)}
+                />
+              </div>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-1 divide-y sm:divide-y-0 lg:divide-y sm:gap-px sm:bg-[var(--border)] lg:gap-0 lg:bg-transparent border border-[var(--border)] rounded-lg bg-[var(--surface)] max-h-[55vh] lg:max-h-[62vh] overflow-y-auto">
+                {filteredList.length === 0 ? (
+                  <div className="p-4 text-center text-xs text-[var(--subtle)] sm:col-span-2 lg:col-span-1 bg-[var(--surface)]">
+                    No matching channels.
+                  </div>
+                ) : (
+                  filteredList.map((c) => {
+                    const active = c === card;
+                    return (
+                      <button
+                        key={c.id}
+                        onClick={() => open(c)}
+                        className={`w-full flex items-center gap-3 px-3 py-2.5 text-left transition-colors cursor-pointer ${
+                          active
+                            ? "bg-[var(--surface-2)]"
+                            : "bg-[var(--surface)] hover:bg-[var(--surface-hover)]"
                         }`}
                       >
-                        {c.name}
-                      </div>
-                      <div className="text-xs text-[var(--subtle)] truncate">
-                        {c.channelNumber > 0 && (
-                          <span className="font-mono tabular-nums mr-1.5">
-                            {c.channelNumber}
-                          </span>
-                        )}
-                        {c.group}
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
+                        <ChannelEmblem channel={c} size="sm" />
+                        <div className="min-w-0 flex-1">
+                          <div
+                            className={`text-sm truncate ${
+                              active ? "text-[var(--accent)] font-semibold" : "font-medium"
+                            }`}
+                          >
+                            {c.name}
+                          </div>
+                          <div className="text-xs text-[var(--subtle)] truncate">
+                            {c.channelNumber > 0 && (
+                              <span className="font-mono tabular-nums mr-1.5">
+                                {c.channelNumber}
+                              </span>
+                            )}
+                            {c.group} · {c.language}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
             </div>
           )}
         </aside>
@@ -394,7 +478,7 @@ function ProgrammeGuide({
       <div className="mb-2.5 overflow-x-auto no-scrollbar">
         <DateTabs days={days} value={day} onChange={setDay} />
       </div>
-      <div className="divide-y divide-[var(--border)] border border-[var(--border)] rounded-lg bg-[var(--surface)] max-h-[62vh] overflow-y-auto">
+      <div className="grid sm:grid-cols-2 lg:grid-cols-1 divide-y sm:divide-y-0 lg:divide-y sm:gap-px sm:bg-[var(--border)] lg:gap-0 lg:bg-transparent border border-[var(--border)] rounded-lg bg-[var(--surface)] max-h-[55vh] lg:max-h-[62vh] overflow-y-auto">
         {rows.map((p) => {
           const isNow = p.startMs <= now && p.stopMs > now;
           const isPast = p.stopMs <= now;
@@ -409,7 +493,7 @@ function ProgrammeGuide({
                 isPast || isNow
                   ? "hover:bg-[var(--surface-hover)] cursor-pointer"
                   : "opacity-55 cursor-default"
-              } ${isPlaying ? "bg-[var(--surface-2)]" : ""}`}
+              } ${isPlaying ? "bg-[var(--surface-2)]" : "bg-[var(--surface)]"}`}
             >
               <div className="flex items-center justify-between gap-2 text-xs font-mono tabular-nums text-[var(--subtle)]">
                 <span>
@@ -451,29 +535,54 @@ function PlayerBox({
   const boxRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
+  const hideTimer = useRef<number | undefined>(undefined);
 
+  const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [buffering, setBuffering] = useState(false);
   const [error, setError] = useState("");
   const [isCatchup, setIsCatchup] = useState(false);
   const [paused, setPaused] = useState(false);
-  const [muted, setMuted] = useState(() => localStorage.getItem("muted") === "1");
-  const [volume, setVolume] = useState(() => Number(localStorage.getItem("vol") ?? 1));
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [muted, setMuted] = useState(() => {
+    try {
+      return localStorage.getItem("muted") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [volume, setVolume] = useState(() => {
+    try {
+      const v = Number(localStorage.getItem("vol") ?? 1);
+      return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1;
+    } catch {
+      return 1;
+    }
+  });
+  const mutedRef = useRef(muted);
+  const volumeRef = useRef(volume);
+  mutedRef.current = muted;
+  volumeRef.current = volume;
+
   const [controls, setControls] = useState(true);
   const [menu, setMenu] = useState(false);
   const [audioLangs, setAudioLangs] = useState<string[]>([]);
   const [curLang, setCurLang] = useState("");
+  const [subtitleLangs, setSubtitleLangs] = useState<string[]>([]);
+  const [curSub, setCurSub] = useState(-1);
   const [qualities, setQualities] = useState<QualityOption[]>([]);
   const [curQuality, setCurQuality] = useState<number>(0);
   const [lag, setLag] = useState(0);
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(0);
-  const hideTimer = useRef<number | undefined>(undefined);
 
   const bumpControls = useCallback(() => {
     setControls(true);
     window.clearTimeout(hideTimer.current);
-    hideTimer.current = window.setTimeout(() => setControls(false), 3000);
-  }, []);
+    if (!paused && !menu) {
+      hideTimer.current = window.setTimeout(() => setControls(false), 3000);
+    }
+  }, [paused, menu]);
 
   useEffect(() => {
     bumpControls();
@@ -481,11 +590,20 @@ function PlayerBox({
   }, [bumpControls]);
 
   useEffect(() => {
+    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onFs);
+    return () => document.removeEventListener("fullscreenchange", onFs);
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
     const video = videoRef.current;
     if (!video) return;
 
+    let cleanNativeListeners = () => {};
+
     const cleanup = () => {
+      cleanNativeListeners();
       hlsRef.current?.destroy();
       hlsRef.current = null;
       video.removeAttribute("src");
@@ -494,22 +612,43 @@ function PlayerBox({
 
     (async () => {
       setLoading(true);
+      setBuffering(false);
       setError("");
       setAudioLangs([]);
+      setSubtitleLangs([]);
+      setCurSub(-1);
       setQualities([]);
       setCurQuality(0);
+      setLag(0);
+      setPosition(0);
+      setDuration(0);
 
       try {
         const info = await api.playInfo(cid);
         if (cancelled) return;
         setIsCatchup(info.isCatchup);
 
+        if (info.isDrm) {
+          setError(
+            "DRM-protected MPEG-DASH stream. Open this channel in an external M3U player with ClearKey/Widevine support."
+          );
+          setLoading(false);
+          return;
+        }
+
         const pref = readPrefQuality();
 
         if (Hls.isSupported()) {
+          let networkRetries = 0;
+          let mediaRetries = 0;
+
           const hls = new Hls({
             enableWorker: true,
             lowLatencyMode: !info.isCatchup,
+            backBufferLength: 60,
+            maxBufferLength: 30,
+            manifestLoadingTimeOut: 12000,
+            fragLoadingTimeOut: 15000,
           });
           hlsRef.current = hls;
           hls.loadSource(info.url);
@@ -517,6 +656,9 @@ function PlayerBox({
 
           hls.on(Hls.Events.MANIFEST_PARSED, (_evt, data) => {
             if (cancelled) return;
+            networkRetries = 0;
+            mediaRetries = 0;
+
             const heights = Array.from(
               new Set(data.levels.map((l) => l.height).filter((h) => h > 0))
             ).sort((a, b) => b - a);
@@ -542,8 +684,15 @@ function PlayerBox({
               setCurLang(langsList[hls.audioTrack] ?? langsList[0]);
             }
 
-            video.muted = muted;
-            video.volume = volume;
+            if (hls.subtitleTracks.length > 0) {
+              setSubtitleLangs(
+                hls.subtitleTracks.map((t) => t.name || t.lang || `Subtitles ${t.id + 1}`)
+              );
+              setCurSub(hls.subtitleTrack);
+            }
+
+            video.muted = mutedRef.current;
+            video.volume = volumeRef.current;
             video.play().catch(() => {
               video.muted = true;
               setMuted(true);
@@ -552,18 +701,69 @@ function PlayerBox({
             setLoading(false);
           });
 
-          hls.on(Hls.Events.ERROR, (_evt, data) => {
-            if (data.fatal && !cancelled) {
-              setError("Stream unavailable — check network connectivity or upstream server.");
-              setLoading(false);
+          hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, () => {
+            if (cancelled) return;
+            if (hls.audioTracks.length > 1) {
+              const langsList = hls.audioTracks.map(
+                (t) => t.name || t.lang || `Track ${t.id + 1}`
+              );
+              setAudioLangs(langsList);
+              setCurLang(langsList[hls.audioTrack] ?? langsList[0]);
             }
           });
+
+          hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, () => {
+            if (cancelled) return;
+            if (hls.subtitleTracks.length > 0) {
+              setSubtitleLangs(
+                hls.subtitleTracks.map((t) => t.name || t.lang || `Subtitles ${t.id + 1}`)
+              );
+              setCurSub(hls.subtitleTrack);
+            }
+          });
+
+          hls.on(Hls.Events.ERROR, (_evt, data) => {
+            if (!data.fatal || cancelled) return;
+            if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < 2) {
+              networkRetries += 1;
+              setBuffering(true);
+              hls.startLoad();
+              return;
+            }
+            if (data.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRetries < 2) {
+              mediaRetries += 1;
+              setBuffering(true);
+              hls.recoverMediaError();
+              return;
+            }
+            setBuffering(false);
+            setError("Stream unavailable — check network connectivity or upstream server.");
+            setLoading(false);
+          });
         } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
+          const onMeta = () => {
+            if (cancelled) return;
+            video.muted = mutedRef.current;
+            video.volume = volumeRef.current;
+            video.play().catch(() => {
+              video.muted = true;
+              setMuted(true);
+              video.play().catch(() => {});
+            });
+            setLoading(false);
+          };
+          const onErr = () => {
+            if (cancelled) return;
+            setError("Stream unavailable — check network connectivity or upstream server.");
+            setLoading(false);
+          };
+          video.addEventListener("loadedmetadata", onMeta);
+          video.addEventListener("error", onErr);
+          cleanNativeListeners = () => {
+            video.removeEventListener("loadedmetadata", onMeta);
+            video.removeEventListener("error", onErr);
+          };
           video.src = info.url;
-          video.muted = muted;
-          video.volume = volume;
-          video.play().catch(() => {});
-          setLoading(false);
         } else {
           setError("HLS playback is not supported in this browser.");
           setLoading(false);
@@ -580,13 +780,15 @@ function PlayerBox({
       cancelled = true;
       cleanup();
     };
-  }, [cid]);
+  }, [cid, attempt]);
 
   useEffect(() => {
     const v = videoRef.current;
     if (!v) return;
     const onPlay = () => setPaused(false);
     const onPause = () => setPaused(true);
+    const onWaiting = () => setBuffering(true);
+    const onPlaying = () => setBuffering(false);
     const onTime = () => {
       setPosition(v.currentTime || 0);
       if (Number.isFinite(v.duration) && v.duration > 0) {
@@ -602,10 +804,18 @@ function PlayerBox({
     };
     v.addEventListener("play", onPlay);
     v.addEventListener("pause", onPause);
+    v.addEventListener("waiting", onWaiting);
+    v.addEventListener("stalled", onWaiting);
+    v.addEventListener("playing", onPlaying);
+    v.addEventListener("canplay", onPlaying);
     v.addEventListener("timeupdate", onTime);
     return () => {
       v.removeEventListener("play", onPlay);
       v.removeEventListener("pause", onPause);
+      v.removeEventListener("waiting", onWaiting);
+      v.removeEventListener("stalled", onWaiting);
+      v.removeEventListener("playing", onPlaying);
+      v.removeEventListener("canplay", onPlaying);
       v.removeEventListener("timeupdate", onTime);
     };
   }, []);
@@ -674,21 +884,41 @@ function PlayerBox({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (typing(e)) return;
-      if (e.key === " ") {
+      const target = e.target as HTMLElement | null;
+      const inControls = Boolean(target?.closest(".player-controls"));
+      const isControlButton = Boolean(target?.closest(".player-controls button, .player-controls input"));
+
+      if (e.key === " " || e.key === "MediaPlayPause") {
         e.preventDefault();
         togglePlay();
+      } else if (e.key === "MediaPlay") {
+        const v = videoRef.current;
+        if (v && v.paused) v.play().catch(() => {});
+      } else if (e.key === "MediaPause") {
+        const v = videoRef.current;
+        if (v && !v.paused) v.pause();
       } else if (e.key === "m" || e.key === "M") {
         toggleMute();
       } else if (e.key === "f" || e.key === "F") {
         toggleFull();
       } else if (e.key === "p" || e.key === "P") {
         togglePip();
-      } else if (e.key === "ArrowLeft") {
+      } else if (e.key === "ArrowLeft" && !isControlButton) {
         const v = videoRef.current;
         if (v) v.currentTime = Math.max(0, v.currentTime - 10);
-      } else if (e.key === "ArrowRight") {
+      } else if (e.key === "ArrowRight" && !isControlButton) {
         const v = videoRef.current;
         if (v) v.currentTime = v.currentTime + 10;
+      } else if (inControls && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+        const buttons = Array.from(
+          boxRef.current?.querySelectorAll<HTMLElement>(".player-controls button:not(:disabled)") ?? []
+        );
+        const idx = target ? buttons.indexOf(target) : -1;
+        if (idx >= 0) {
+          e.preventDefault();
+          const next = e.key === "ArrowRight" ? Math.min(buttons.length - 1, idx + 1) : Math.max(0, idx - 1);
+          buttons[next]?.focus();
+        }
       }
       bumpControls();
     };
@@ -720,12 +950,25 @@ function PlayerBox({
     setMenu(false);
   };
 
+  const pickSub = (idx: number) => {
+    const hls = hlsRef.current;
+    if (hls) {
+      hls.subtitleTrack = idx;
+    }
+    setCurSub(idx);
+    setMenu(false);
+  };
+
   const atLive = lag < 12;
+  const hasSettings =
+    audioLangs.length > 1 || qualities.length > 1 || subtitleLangs.length > 0;
 
   return (
     <div
       ref={boxRef}
       onMouseMove={bumpControls}
+      onTouchStart={bumpControls}
+      onFocusCapture={bumpControls}
       onClick={() => setMenu(false)}
       className="player-box relative aspect-video w-full rounded-lg overflow-hidden bg-black border border-[var(--border)] select-none"
     >
@@ -734,8 +977,16 @@ function PlayerBox({
         playsInline
         onClick={(e) => {
           e.stopPropagation();
+          if (!controls) {
+            bumpControls();
+            return;
+          }
           togglePlay();
           bumpControls();
+        }}
+        onDoubleClick={(e) => {
+          e.stopPropagation();
+          toggleFull();
         }}
         className="w-full h-full object-contain cursor-pointer"
       />
@@ -754,21 +1005,32 @@ function PlayerBox({
         )}
       </div>
 
-      {/* Loading / Error overlay */}
-      {(loading || error) && (
-        <div className="absolute inset-0 grid place-items-center bg-black/70 p-6 text-center">
+      {/* Loading / Buffering / Error overlay */}
+      {(loading || buffering || error) && (
+        <div
+          className={`absolute inset-0 grid place-items-center p-6 text-center pointer-events-none ${
+            error || loading ? "bg-black/70" : "bg-black/30"
+          }`}
+        >
           {error ? (
-            <div className="max-w-md text-white space-y-2">
-              <div className="text-sm font-medium">{error}</div>
+            <div className="max-w-md text-white space-y-3 pointer-events-auto">
+              <div className="text-sm font-medium leading-relaxed">{error}</div>
               <button
                 className="btn-secondary btn-sm"
-                onClick={() => window.location.reload()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setAttempt((a) => a + 1);
+                }}
               >
-                Retry stream
+                <RotateCcw size={13} />
+                <span>Retry stream</span>
               </button>
             </div>
           ) : (
-            <div className="text-white/80 text-sm font-mono">Tuning stream…</div>
+            <div className="flex items-center gap-2 text-white/90 text-xs font-mono">
+              <Loader2 size={16} className="animate-spin" />
+              <span>{loading ? "Tuning stream…" : "Buffering…"}</span>
+            </div>
           )}
         </div>
       )}
@@ -776,7 +1038,7 @@ function PlayerBox({
       {/* Bottom controls */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`absolute inset-x-0 bottom-0 flex flex-col gap-2 p-3 bg-gradient-to-t from-black/85 via-black/45 to-transparent transition-opacity duration-150 ${
+        className={`player-controls absolute inset-x-0 bottom-0 flex flex-col gap-2 p-2.5 sm:p-3 bg-gradient-to-t from-black/85 via-black/45 to-transparent transition-opacity duration-150 ${
           controls ? "opacity-100" : "opacity-0 pointer-events-none"
         }`}
       >
@@ -804,19 +1066,21 @@ function PlayerBox({
           </div>
         )}
 
-        <div className="flex items-center gap-1.5 text-white">
+        <div className="flex items-center gap-1 sm:gap-1.5 text-white">
           <button
-            className="w-9 h-9 grid place-items-center rounded hover:bg-white/15 transition-colors cursor-pointer"
+            className="w-9 h-9 grid place-items-center rounded hover:bg-white/15 transition-colors cursor-pointer shrink-0"
             onClick={togglePlay}
             title={paused ? "Play (Space)" : "Pause (Space)"}
+            aria-label={paused ? "Play" : "Pause"}
           >
             {paused ? <Play size={18} fill="currentColor" /> : <Pause size={18} fill="currentColor" />}
           </button>
 
           <button
-            className="w-9 h-9 grid place-items-center rounded hover:bg-white/15 transition-colors cursor-pointer"
+            className="w-9 h-9 grid place-items-center rounded hover:bg-white/15 transition-colors cursor-pointer shrink-0"
             onClick={toggleMute}
             title="Mute (M)"
+            aria-label={muted || volume === 0 ? "Unmute" : "Mute"}
           >
             {muted || volume === 0 ? <VolumeX size={18} /> : <Volume2 size={18} />}
           </button>
@@ -828,7 +1092,7 @@ function PlayerBox({
             step={0.05}
             value={muted ? 0 : volume}
             onChange={(e) => onVolInput(Number(e.target.value))}
-            className="w-20 accent-[var(--accent)] cursor-pointer"
+            className="hidden sm:block w-16 md:w-20 accent-[var(--accent)] cursor-pointer"
             title="Volume"
           />
 
@@ -837,7 +1101,7 @@ function PlayerBox({
               onClick={goLiveEdge}
               disabled={atLive}
               title="Back to live edge"
-              className={`ml-2 px-2 h-6 rounded text-[11px] font-mono font-semibold tracking-wider flex items-center gap-1.5 ${
+              className={`ml-1 sm:ml-2 px-2 h-6 rounded text-[11px] font-mono font-semibold tracking-wider flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                 atLive
                   ? "text-white cursor-default"
                   : "bg-white/20 text-white hover:bg-white/30 cursor-pointer"
@@ -852,18 +1116,20 @@ function PlayerBox({
             </button>
           )}
 
-          <div className="ml-auto flex items-center gap-1">
-            {(audioLangs.length > 1 || qualities.length > 1) && (
+          <div className="ml-auto flex items-center gap-0.5 sm:gap-1 shrink-0">
+            {hasSettings && (
               <div className="relative">
                 <button
                   className="w-9 h-9 grid place-items-center rounded hover:bg-white/15 transition-colors cursor-pointer"
                   onClick={() => setMenu((m) => !m)}
-                  title="Audio & quality"
+                  title="Audio, subtitles & quality"
+                  aria-label="Stream settings"
+                  aria-expanded={menu}
                 >
                   <Settings size={17} />
                 </button>
                 {menu && (
-                  <div className="absolute bottom-11 right-0 w-48 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--fg)] p-2 shadow-[var(--shadow-lg)]">
+                  <div className="absolute bottom-11 right-0 w-52 max-w-[calc(100vw-2rem)] max-h-[55vh] overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--fg)] p-2 shadow-[var(--shadow-lg)]">
                     {audioLangs.length > 1 && (
                       <div className="mb-2">
                         <div className="text-[11px] font-medium text-[var(--subtle)] px-2 py-1">
@@ -873,13 +1139,44 @@ function PlayerBox({
                           <button
                             key={l}
                             onClick={() => pickLang(l)}
-                            className={`block w-full text-left px-2 py-1.5 rounded text-xs transition-colors ${
+                            className={`block w-full text-left px-2 py-1.5 rounded text-xs transition-colors cursor-pointer ${
                               curLang === l
                                 ? "text-[var(--accent)] font-semibold"
                                 : "hover:bg-[var(--surface-hover)]"
                             }`}
                           >
                             {l}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {subtitleLangs.length > 0 && (
+                      <div className="mb-2">
+                        <div className="text-[11px] font-medium text-[var(--subtle)] px-2 py-1 flex items-center gap-1.5">
+                          <Captions size={12} />
+                          <span>Subtitles</span>
+                        </div>
+                        <button
+                          onClick={() => pickSub(-1)}
+                          className={`block w-full text-left px-2 py-1.5 rounded text-xs transition-colors cursor-pointer ${
+                            curSub === -1
+                              ? "text-[var(--accent)] font-semibold"
+                              : "hover:bg-[var(--surface-hover)]"
+                          }`}
+                        >
+                          Off
+                        </button>
+                        {subtitleLangs.map((s, idx) => (
+                          <button
+                            key={`${s}-${idx}`}
+                            onClick={() => pickSub(idx)}
+                            className={`block w-full text-left px-2 py-1.5 rounded text-xs transition-colors cursor-pointer ${
+                              curSub === idx
+                                ? "text-[var(--accent)] font-semibold"
+                                : "hover:bg-[var(--surface-hover)]"
+                            }`}
+                          >
+                            {s}
                           </button>
                         ))}
                       </div>
@@ -893,7 +1190,7 @@ function PlayerBox({
                           <button
                             key={String(q.height)}
                             onClick={() => pickQuality(q)}
-                            className={`block w-full text-left px-2 py-1.5 rounded text-xs font-mono transition-colors ${
+                            className={`block w-full text-left px-2 py-1.5 rounded text-xs font-mono transition-colors cursor-pointer ${
                               curQuality === q.height
                                 ? "text-[var(--accent)] font-semibold"
                                 : "hover:bg-[var(--surface-hover)]"
@@ -922,9 +1219,9 @@ function PlayerBox({
             <button
               className="w-9 h-9 grid place-items-center rounded hover:bg-white/15 transition-colors cursor-pointer"
               onClick={toggleFull}
-              title="Fullscreen (F)"
+              title={isFullscreen ? "Exit fullscreen (F)" : "Fullscreen (F)"}
             >
-              <Maximize size={17} />
+              {isFullscreen ? <Minimize size={17} /> : <Maximize size={17} />}
             </button>
           </div>
         </div>
